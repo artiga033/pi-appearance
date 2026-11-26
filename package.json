@@ -1,0 +1,18 @@
+{
+  "name": "pi-appearance",
+  "version": "0.1.0",
+  "license": "Unlicense",
+  "description": "artiga033's personally preferred Pi appearance",
+  "keywords": [
+    "pi-package"
+  ],
+  "type": "module",
+  "pi": {
+    "extensions": [
+      "./extensions/pi-appearance/index.ts"
+    ],
+    "themes": [
+      "./themes/artiga-2027v0-dark.json"
+    ]
+  }
+}
