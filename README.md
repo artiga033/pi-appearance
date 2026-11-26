@@ -2,7 +2,7 @@
 
 My personally preferred Pi appearance.
 
-The extension styles assistant Markdown and adds color to the native footer. It works with the active theme. The package also includes an optional dark theme, `artiga-2027v0-dark`, with lavender accents and light yellow-green secondary text. Normal text and message backgrounds inherit the terminal defaults. Selection, search highlights, tool results, and inline code retain their own styling.
+The extension styles chat Markdown and adds color to the native footer. It works with the active theme. The package also includes an optional dark theme, `artiga-2027v0-dark`, with lavender accents and light yellow-green secondary text. Normal text and message backgrounds inherit the terminal defaults. Selection, search highlights, tool results, and inline code retain their own styling.
 
 ## Install from Git
 
@@ -14,7 +14,7 @@ Use `pi install -l git:github.com/artiga033/pi-appearance` to install only for t
 
 ## Markdown
 
-Bold text and inline code use colors derived from the active theme. Inline code gets a tinted background; plain text and fenced code blocks are unchanged.
+Inline code in sent user messages, assistant replies, expanded branch and compaction summaries, and default custom messages uses colors derived from the active theme. User and custom messages use their respective text and background colors. Third-party message renderers and thinking blocks keep their own styles. Assistant replies also get a derived bold text color. The input editor is unchanged. Inline code gets a tinted background; plain text and fenced code blocks are unchanged.
 
 ## Footer
 
@@ -42,6 +42,6 @@ pi --no-session -e ./extensions/pi-appearance/index.ts
 pi --no-session --theme ./themes/artiga-2027v0-dark.json --use-theme artiga-2027v0-dark
 ```
 
-The bundled theme requires a Pi version that supports OKLCH. The extension uses internal TUI hooks for assistant text and footer decoration; if a hook is unavailable, that component keeps its native rendering.
+The bundled theme requires a Pi version that supports OKLCH. The extension uses internal TUI hooks for message styling and footer decoration; if a hook is unavailable, that component keeps its native rendering.
 
 Run `node --test tests/*.test.mjs` with a Node.js version that supports TypeScript type stripping.

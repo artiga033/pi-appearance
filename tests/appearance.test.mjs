@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import test from "node:test";
-import { installAssistantInline, wrapMarkdownInline } from "../extensions/pi-appearance/inline-markdown.ts";
+import { installAssistantInline, installCustomInline, installSummaryInline, installUserInline, wrapMarkdownInline } from "../extensions/pi-appearance/inline-markdown.ts";
 import { deriveMarkdownColors } from "../extensions/pi-appearance/markdown-colors.ts";
 
 import { hueOffsets, rotateFooterColor } from "../extensions/pi-appearance/footer-colors.ts";
@@ -66,6 +66,53 @@ test("assistant hook affects text slots only and can be disabled", () => {
 	uninstall();
 	assert.equal(proto.render, original);
 	assert.ok(!assistant.render(80)[0].includes(strongFg));
+});
+
+test("sent user messages style inline code only, including after a layout rebuild", () => {
+	const original = function () { return [(this.contentBox ?? this).children[0].render()]; };
+	const proto = { render: original };
+	const restore = installUserInline(proto, () => appearance);
+	const user = Object.assign(Object.create(proto), { children: [markdownFixture()] });
+	for (const boxed of [false, true]) {
+		if (boxed) user.contentBox = { children: [markdownFixture()] };
+		const [line] = user.render(80);
+		assert.ok(line.includes(codeBg + "standalone"));
+		assert.ok(!line.includes(strongFg));
+		assert.equal(user.render(80)[0], line);
+	}
+	restore();
+	assert.equal(proto.render, original);
+	assert.ok(!user.render(80)[0].includes(codeBg));
+});
+
+test("default custom messages use code styling without touching third-party renderers", () => {
+	const proto = { render() { return [this.customComponent?.render() ?? this.box.children[1].render()]; } };
+	const box = { children: [{}, markdownFixture()] };
+	const msg = Object.assign(Object.create(proto), { box, children: [box] });
+	const restore = installCustomInline(proto, () => appearance);
+	assert.ok(msg.render()[0].includes(codeBg));
+	const thirdParty = markdownFixture();
+	msg.customComponent = thirdParty;
+	msg.children = [thirdParty];
+	assert.ok(!msg.render()[0].includes(codeBg));
+	restore();
+});
+
+test("summary expansion styles newly created Markdown inside native containers only", () => {
+	const base = { render() { const n = this.children[0]; return [(n.child ?? n).children[0].render()]; } };
+	const proto = Object.create(base);
+	const msg = Object.assign(Object.create(proto), { children: [{ child: { children: [{ render: () => "collapsed" }] } }] });
+	const restore = installSummaryInline(proto, () => appearance);
+	assert.deepEqual(msg.render(), ["collapsed"]);
+	for (const wrapped of [false, true]) {
+		const content = { children: [markdownFixture()] };
+		msg.children = [wrapped ? { child: content } : content];
+		const [line] = msg.render();
+		assert.ok(line.includes(codeBg) && !line.includes(strongFg));
+	}
+	restore();
+	assert.ok(!Object.hasOwn(proto, "render"));
+	assert.ok(!msg.render()[0].includes(codeBg));
 });
 
 const theme = JSON.parse(readFileSync(new URL("../themes/artiga-2027v0-dark.json", import.meta.url), "utf8"));

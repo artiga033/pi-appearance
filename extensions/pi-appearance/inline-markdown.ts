@@ -43,29 +43,32 @@ export function wrapMarkdownInline(markdown: unknown, appearance: () => InlineAp
 	return true;
 }
 
-type AssistantRender = (this: AssistantInternals, width: number) => readonly string[];
-type AssistantInternals = {
-	render?: AssistantRender;
+type MessageInternals = {
+	render?: (this: MessageInternals, width: number) => readonly string[];
 	markdownSlots?: { kind?: string; markdown?: object }[];
+	children?: object[];
+	contentBox?: { children?: object[] };
+	box?: { children?: object[] };
+	customComponent?: object;
 };
 
-/** Pi private seam: detect the current slot layout and leave unknown versions alone. */
-export function installAssistantInline(prototype: unknown, appearance: () => InlineAppearance | undefined): () => void {
+function installMessageInline(
+	prototype: unknown, appearance: () => InlineAppearance | undefined,
+	blocks: (message: MessageInternals) => Iterable<object>,
+): () => void {
 	if (!prototype || typeof prototype !== "object") return () => {};
-	const target = prototype as AssistantInternals;
+	const target = prototype as MessageInternals;
 	const original = target.render;
 	if (typeof original !== "function") return () => {};
 
+	const ownRender = Object.hasOwn(target, "render");
 	const seen = new WeakSet<object>();
 	let enabled = true;
 	const getAppearance = () => enabled ? appearance() : undefined;
-	const render: AssistantRender = function (width) {
-		if (Array.isArray(this.markdownSlots)) {
-			for (const slot of this.markdownSlots) {
-				const block = slot?.kind === "text" ? slot.markdown : undefined;
-				if (block && typeof block === "object" && !seen.has(block) && wrapMarkdownInline(block, getAppearance)) {
-					seen.add(block);
-				}
+	const render: typeof original = function (width) {
+		for (const block of blocks(this)) {
+			if (block && typeof block === "object" && !seen.has(block) && wrapMarkdownInline(block, getAppearance)) {
+				seen.add(block);
 			}
 		}
 		return original.call(this, width);
@@ -73,6 +76,53 @@ export function installAssistantInline(prototype: unknown, appearance: () => Inl
 	target.render = render;
 	return () => {
 		enabled = false;
-		if (target.render === render) target.render = original;
+		if (target.render !== render) return;
+		if (ownRender) target.render = original;
+		else delete target.render;
 	};
+}
+
+export function installAssistantInline(prototype: unknown, appearance: () => InlineAppearance | undefined): () => void {
+	return installMessageInline(prototype, appearance, function* (message) {
+		if (!Array.isArray(message.markdownSlots)) return;
+		for (const slot of message.markdownSlots) {
+			if (slot?.kind === "text" && slot.markdown) yield slot.markdown;
+		}
+	});
+}
+
+function codeOnly(appearance: () => InlineAppearance | undefined) {
+	return () => {
+		const code = appearance()?.code;
+		return code ? { code } : undefined;
+	};
+}
+
+export function installCustomInline(prototype: unknown, appearance: () => InlineAppearance | undefined): () => void {
+	return installMessageInline(prototype, codeOnly(appearance), message => {
+		// Only Pi's attached default box. Never walk a third-party renderer's component tree.
+		const box = message.box;
+		return !message.customComponent && box && message.children?.includes(box) && Array.isArray(box.children)
+			? box.children : [];
+	});
+}
+
+export function installSummaryInline(prototype: unknown, appearance: () => InlineAppearance | undefined): () => void {
+	return installMessageInline(prototype, codeOnly(appearance), function* (message) {
+		// Box -> [MouseRegion ->] content Container -> Text/Spacer/Markdown.
+		if (!Array.isArray(message.children)) return;
+		for (const wrapper of message.children) {
+			const node = wrapper as { child?: { children?: object[] }; children?: object[] };
+			const children = node?.child?.children ?? node?.children;
+			if (Array.isArray(children)) yield* children;
+		}
+	});
+}
+
+export function installUserInline(prototype: unknown, appearance: () => InlineAppearance | undefined): () => void {
+	// User messages own a Markdown child, directly or inside a content box on older Pi versions.
+	return installMessageInline(prototype, codeOnly(appearance), message => {
+		const children = message.contentBox?.children ?? message.children;
+		return Array.isArray(children) ? children : [];
+	});
 }
