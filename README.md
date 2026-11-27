@@ -2,7 +2,7 @@
 
 My personally preferred Pi appearance.
 
-The extension styles chat Markdown and adds color to the native footer. It works with the active theme. The package also includes an optional dark theme, `artiga-2027v0-dark`, with lavender accents and light yellow-green secondary text. Normal text and message backgrounds inherit the terminal defaults. Selection, search highlights, tool results, and inline code retain their own styling.
+The extension styles chat Markdown and adds color to the native footer. It works with the active theme. The package also includes an optional dark theme, `artiga-2027v0-dark`, with lavender accents and light yellow-green secondary text. Normal text and unboxed chat areas inherit the terminal defaults. User messages, custom messages, and tool panels use the background colors from [Pi’s built-in dark theme](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/theme/dark.json).
 
 ## Install from Git
 

@@ -121,14 +121,21 @@ const theme = JSON.parse(readFileSync(new URL("../themes/artiga-2027v0-dark.json
 const referenceBg = "#192038";
 const roleColor = role => theme.vars[theme.colors[role]] ?? theme.colors[role];
 
-test("normal text and message surfaces inherit terminal defaults", () => {
-	for (const key of ["text", "userMessageText", "customMessageText", "toolTitle", "mdCodeBlock", "userMessageBg", "customMessageBg", "toolPendingBg"]) {
+test("normal text inherits the terminal foreground", () => {
+	for (const key of ["text", "userMessageText", "customMessageText", "toolTitle", "mdCodeBlock"]) {
 		assert.equal(theme.colors[key], "");
 	}
 	assert.equal(roleColor("error"), "#FF8899");
 	for (const key of Object.keys(theme.vars)) {
 		assert.ok(Object.values(theme.colors).filter(v => v === key).length >= 2, key);
 	}
+});
+
+test("boxed message and tool backgrounds match Pi's dark theme", () => {
+	for (const [role, expected] of Object.entries({
+		userMessageBg: "okhsl(233 41% 24%)", customMessageBg: "okhsl(295 42% 24%)",
+		toolPendingBg: "okhsl(229 5% 24%)", toolSuccessBg: "okhsl(158 46% 25%)", toolErrorBg: "okhsl(19 54% 25%)",
+	})) assert.equal(roleColor(role), expected, role);
 });
 
 function oklch(l, c, h) {
