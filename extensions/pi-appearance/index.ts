@@ -2,7 +2,7 @@ import * as agent from "@earendil-works/pi-coding-agent";
 import * as tui from "@earendil-works/pi-tui";
 import { installFooter } from "./footer.ts";
 import { type InlineAppearance, installAssistantInline, installCustomInline, installSummaryInline, installUserInline } from "./inline-markdown.ts";
-import { deriveMarkdownColors } from "./markdown-colors.ts";
+import { createInlineCodeStyle, deriveMarkdownColors } from "./markdown-colors.ts";
 
 const resetForeground = "\x1b[39m";
 
@@ -16,7 +16,8 @@ export default function (pi: agent.ExtensionAPI): void {
 		const tokens = theme.colors;
 		if (!tokens) return;
 		const text = surface === "custom" ? tokens.customMessageText : surface === "user" ? tokens.userMessageText : tokens.text;
-		const bg = surface === "custom" ? tokens.customMessageBg : tokens.userMessageBg;
+		const panel = surface === "custom" ? "customMessageBg" : "userMessageBg";
+		const bg = tokens[panel];
 		if (!text || !bg) return;
 		const palette = cache.get(tokens) ?? {};
 		const cached = palette[surface];
@@ -25,7 +26,7 @@ export default function (pi: agent.ExtensionAPI): void {
 		const ansi = theme.style("", { fg: colors.strong });
 		const result: InlineAppearance = {
 			strongForeground: ansi.endsWith(resetForeground) ? ansi.slice(0, -resetForeground.length) : undefined,
-			code: (text) => theme.style(text, colors.code),
+			code: createInlineCodeStyle(theme, colors.code, surface === "assistant" ? undefined : panel),
 		};
 		palette[surface] = result;
 		cache.set(tokens, palette);

@@ -1,4 +1,16 @@
+import type { Theme } from "@earendil-works/pi-coding-agent";
 import type { Color, OklchChannels } from "@earendil-works/pi-tui";
+
+export function createInlineCodeStyle(
+	theme: Pick<Theme, "style" | "getBgAnsi">,
+	colors: { fg: Color; bg: Color },
+	panel?: "userMessageBg" | "customMessageBg",
+): (text: string) => string {
+	// SGR 49 selects the terminal default, not the enclosing panel. Reopen the
+	// panel after the chip so subsequent prose and Pi's line padding inherit it.
+	const resume = panel ? theme.getBgAnsi(panel) : "";
+	return (text) => theme.style(text, colors) + resume;
+}
 
 type ColorMath = Pick<typeof import("@earendil-works/pi-tui"), "colorToOklch" | "colorToRgb" | "oklchColor" | "rgbColor">;
 

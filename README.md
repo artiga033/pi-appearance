@@ -30,7 +30,7 @@ Pi renders the footer first. The first line abbreviates parent directory names t
 
 These thresholds affect display only, not automatic compaction. The extension does not read theme files or require custom theme variables.
 
-## Local development and tests
+## Local development
 
 From the repository root, load either resource independently:
 
@@ -43,5 +43,3 @@ pi --no-session --theme ./themes/artiga-2027v0-dark.json --use-theme artiga-2027
 ```
 
 The bundled theme requires a Pi version that supports OKLCH. The extension uses internal TUI hooks for message styling and footer decoration; if a hook is unavailable, that component keeps its native rendering.
-
-Run `node --test tests/*.test.mjs` with a Node.js version that supports TypeScript type stripping.
