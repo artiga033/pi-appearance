@@ -86,7 +86,7 @@ export function installAssistantInline(prototype: unknown, appearance: () => Inl
 	return installMessageInline(prototype, appearance, function* (message) {
 		if (!Array.isArray(message.markdownSlots)) return;
 		for (const slot of message.markdownSlots) {
-			if (slot?.kind === "text" && slot.markdown) yield slot.markdown;
+			if ((slot?.kind === "text" || slot?.kind === "thinking") && slot.markdown) yield slot.markdown;
 		}
 	});
 }

@@ -41,7 +41,7 @@ test("inline code uses a local background, nested strong resumes its color, and 
 	assert.equal(md.theme, sharedTheme);
 });
 
-test("assistant hook affects text slots only and can be disabled", () => {
+test("assistant hook styles text and thinking slots only and can be disabled", () => {
 	const proto = {
 		render() { return this.markdownSlots?.map(({ markdown }) => markdown.render()) ?? ["fallback"]; },
 	};
@@ -52,20 +52,20 @@ test("assistant hook affects text slots only and can be disabled", () => {
 		markdownSlots: [
 			{ kind: "text", markdown: markdownFixture() },
 			{ kind: "thinking", markdown: markdownFixture() },
+			{ kind: "other", markdown: markdownFixture() },
 		],
 	});
-	assert.ok(assistant.render(80)[0].includes(strongFg));
-	assert.ok(assistant.render(80)[0].includes(codeBg));
-	assert.ok(!assistant.render(80)[1].includes(strongFg));
-	assert.ok(!assistant.render(80)[1].includes(codeBg));
+	const [text, thinking, other] = assistant.render(80);
+	assert.ok(text.includes(strongFg) && text.includes(codeBg));
+	assert.equal(thinking, text);
+	assert.equal(other, markdownFixture().render());
 	assert.deepEqual(proto.render(80), ["fallback"]);
 	active = false;
-	assert.ok(!assistant.render(80)[0].includes(strongFg));
-	assert.ok(!assistant.render(80)[0].includes(codeBg));
+	assert.deepEqual(assistant.render(80), [other, other, other]);
 	active = true;
 	uninstall();
 	assert.equal(proto.render, original);
-	assert.ok(!assistant.render(80)[0].includes(strongFg));
+	assert.deepEqual(assistant.render(80), [other, other, other]);
 });
 
 test("sent user messages style inline code only, including after a layout rebuild", () => {

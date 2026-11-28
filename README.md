@@ -14,7 +14,7 @@ Use `pi install -l git:github.com/artiga033/pi-appearance` to install only for t
 
 ## Markdown
 
-Inline code in sent user messages, assistant replies, expanded branch and compaction summaries, and default custom messages uses colors derived from the active theme. User and custom messages use their respective text and background colors. Third-party message renderers and thinking blocks keep their own styles. Assistant replies also get a derived bold text color. The input editor is unchanged. Inline code gets a tinted background; plain text and fenced code blocks are unchanged.
+Inline code in sent user messages, assistant replies (including visible thinking blocks), expanded branch and compaction summaries, and default custom messages uses colors derived from the active theme. User and custom messages use their respective text and background colors. Third-party message renderers keep their own styles. Assistant replies and thinking blocks also get a derived bold text color. The input editor is unchanged. Inline code gets a tinted background; plain text and fenced code blocks are unchanged.
 
 ## Footer
 
