@@ -25,6 +25,7 @@ export default function (pi: agent.ExtensionAPI): void {
 		const colors = deriveMarkdownColors(tui, theme.appearance, text, bg);
 		const ansi = theme.style("", { fg: colors.strong });
 		const result: InlineAppearance = {
+			surfaceBackground: surface === "assistant" ? undefined : theme.getBgAnsi(panel),
 			strongForeground: ansi.endsWith(resetForeground) ? ansi.slice(0, -resetForeground.length) : undefined,
 			code: createInlineCodeStyle(theme, colors.code, surface === "assistant" ? undefined : panel),
 		};

@@ -1,10 +1,12 @@
 const resetForeground = "\x1b[39m";
+const resetBackground = "\x1b[49m";
 
 type InlineTheme = { bold(text: string): string; code(text: string): string };
 type InlineRender = (this: MarkdownInternals, ...args: unknown[]) => string;
-type MarkdownInternals = { theme?: InlineTheme; renderInlineTokens?: InlineRender; invalidate?: () => void };
+type WrapCell = (this: MarkdownInternals, text: string, width: number, stylePrefix?: string) => string[];
+type MarkdownInternals = { theme?: InlineTheme; renderInlineTokens?: InlineRender; wrapCellText?: WrapCell; invalidate?: () => void };
 
-export type InlineAppearance = { strongForeground?: string; code?: InlineTheme["code"] };
+export type InlineAppearance = { strongForeground?: string; code?: InlineTheme["code"]; surfaceBackground?: string };
 
 /** Keep nested code/link foregrounds; resume the strong color when they reset it. */
 function tint(text: string, foreground: string): string {
@@ -39,6 +41,16 @@ export function wrapMarkdownInline(markdown: unknown, appearance: () => InlineAp
 			this.theme = baseTheme;
 		}
 	};
+	const wrapCell = block.wrapCellText;
+	if (typeof wrapCell === "function") {
+		block.wrapCellText = function (text, width, stylePrefix = "") {
+			// Pi appends this prefix to each wrapped fragment *after* computing continuation styles,
+			// before adding cell padding/borders. Its native fragment reset omits background.
+			const style = text.includes(resetBackground) ? appearance() : undefined;
+			const prefix = style?.code ? (style.surfaceBackground ?? resetBackground) + stylePrefix : stylePrefix;
+			return wrapCell.call(this, text, width, prefix);
+		};
+	}
 	block.invalidate?.();
 	return true;
 }
@@ -93,8 +105,8 @@ export function installAssistantInline(prototype: unknown, appearance: () => Inl
 
 function codeOnly(appearance: () => InlineAppearance | undefined) {
 	return () => {
-		const code = appearance()?.code;
-		return code ? { code } : undefined;
+		const style = appearance();
+		return style?.code ? { code: style.code, surfaceBackground: style.surfaceBackground } : undefined;
 	};
 }
 
