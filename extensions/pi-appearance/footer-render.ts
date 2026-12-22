@@ -1,4 +1,5 @@
 import { sep } from "node:path";
+import { truncateToWidth, visibleWidth } from "@earendil-works/pi-tui";
 import type { FooterRole } from "./footer-colors.ts";
 
 // Keep native terminal controls verbatim; only add foreground SGR around recognized text.
@@ -106,6 +107,7 @@ export function decorateFooterRender<T>(
 	prototype: { render?: Render<T> } | undefined,
 	decorate: (lines: readonly string[], footer: T) => readonly string[],
 	getDirectory?: () => string,
+	layout?: (lines: readonly string[], footer: T, width: number) => readonly string[],
 ): () => void {
 	const original = prototype?.render;
 	if (!prototype || typeof original !== "function") return () => {};
@@ -116,11 +118,12 @@ export function decorateFooterRender<T>(
 			const colored = decorate(input, this);
 			if (colored !== input && (colored.length !== native.length
 				|| !native.every((line, i) => typeof colored[i] === "string" && isForegroundOnlyChange(line, colored[i])))) return native;
-			if (getDirectory && colored.length) {
-				const first = shortenLocation(colored[0], getDirectory());
-				if (first !== colored[0]) return [first, ...colored.slice(1)];
+			let result = colored === input ? native : colored;
+			if (getDirectory && result.length) {
+				const first = shortenLocation(result[0], getDirectory());
+				if (first !== result[0]) result = [first, ...result.slice(1)];
 			}
-			return colored === input ? native : colored;
+			return layout ? layout(result, this, width) : result;
 		} catch {
 			return native;
 		}
@@ -261,4 +264,103 @@ export function colorNativeFooter(lines: readonly string[], labels: FooterLabels
 	const first = paintSpans(lines[0], locationSpans(plainFooterLine(lines[0]), labels), foreground);
 	const second = paintSpans(lines[1], statsSpans(plainFooterLine(lines[1]), labels), foreground);
 	return first === lines[0] && second === lines[1] ? lines : [first, second, ...lines.slice(2)];
+}
+
+function sanitizeStatusText(text: string): string {
+	return text.replace(/[\r\n\t]/g, " ").replace(/ +/g, " ").trim();
+}
+
+function renderStatusLine(statuses: ReadonlyMap<string, string>, width: number, ellipsis: string): string {
+	const sortedStatuses = Array.from(statuses.entries())
+		.sort(([a], [b]) => a.localeCompare(b))
+		.map(([, text]) => sanitizeStatusText(text));
+	return truncateToWidth(sortedStatuses.join(" "), width, ellipsis);
+}
+
+function mapPlain(line: string): { plain: string; rawAt: number[] } {
+	const rawAt: number[] = [];
+	let plain = "";
+	let cursor = 0;
+	const append = (start: number, text: string) => {
+		for (let i = 0; i < text.length; i++) {
+			rawAt.push(start + i);
+			plain += text[i];
+		}
+	};
+	for (const match of line.matchAll(ansi)) {
+		append(cursor, line.slice(cursor, match.index));
+		cursor = match.index + match[0].length;
+	}
+	append(cursor, line.slice(cursor));
+	return { plain, rawAt };
+}
+
+function findRightSideProvider(plain: string, marker: string): number {
+	let result = -1;
+	for (let from = 0; ;) {
+		const found = plain.indexOf(marker, from);
+		if (found < 0) return result;
+		const before = found >= 2 && plain[found - 1] === " " && plain[found - 2] === " ";
+		const after = plain[found + marker.length];
+		if (before && (after === " " || after === undefined)) result = found;
+		from = found + 1;
+	}
+}
+
+/** Move pi-usage's single status value into the footer's provider label and drop it from the status line. */
+export function relocateUsageStatus(
+	lines: readonly string[],
+	options: {
+		width: number;
+		provider?: string;
+		statuses?: ReadonlyMap<string, string>;
+		ellipsis: string;
+		key?: string;
+	},
+): readonly string[] {
+	if (lines.length < 3) return lines;
+	const { width, provider, statuses, ellipsis, key = "pi-usage" } = options;
+	if (!provider || !statuses || statuses.size === 0) return lines;
+	const rawStatus = statuses.get(key);
+	if (rawStatus === undefined) return lines;
+	const statusText = sanitizeStatusText(plainFooterLine(rawStatus));
+	const prefix = `${provider}:`;
+	if (!statusText.startsWith(prefix)) return lines;
+	const value = statusText.slice(prefix.length);
+	if (!value) return lines;
+
+	const second = lines[1];
+	const { plain, rawAt } = mapPlain(second);
+	const marker = `(${provider})`;
+	const parenStart = findRightSideProvider(plain, marker);
+	if (parenStart < 0) return lines;
+	let padStart = parenStart;
+	while (padStart > 0 && plain[padStart - 1] === " ") padStart--;
+	const padding = parenStart - padStart;
+	const insertion = `:${value}`;
+	const addedWidth = visibleWidth(insertion);
+	if (!Number.isFinite(addedWidth) || addedWidth <= 0 || padding < addedWidth + 2) return lines;
+
+	const deleteStartPlain = parenStart - addedWidth;
+	const deleteRawStart = rawAt[deleteStartPlain];
+	const deleteRawEnd = rawAt[parenStart - 1] + 1;
+	const closePlain = parenStart + marker.length - 1;
+	const insertRaw = rawAt[closePlain];
+	if (deleteRawStart === undefined || deleteRawEnd === undefined || insertRaw === undefined) return lines;
+	if (second.slice(deleteRawStart, deleteRawEnd) !== " ".repeat(addedWidth) || second[insertRaw] !== ")") return lines;
+	const mergedSecond = second.slice(0, deleteRawStart)
+		+ second.slice(deleteRawEnd, insertRaw)
+		+ insertion
+		+ second.slice(insertRaw);
+
+	if (plainFooterLine(renderStatusLine(statuses, width, ellipsis)) !== plainFooterLine(lines[2])) return lines;
+	const remaining = new Map(Array.from(statuses.entries()).filter(([statusKey]) => statusKey !== key));
+	const result = [...lines];
+	result[1] = mergedSecond;
+	if (remaining.size === 0) {
+		result.splice(2, 1);
+	} else {
+		result[2] = renderStatusLine(remaining, width, ellipsis);
+	}
+	return result;
 }

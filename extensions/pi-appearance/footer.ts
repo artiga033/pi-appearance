@@ -3,7 +3,7 @@ import * as agent from "@earendil-works/pi-coding-agent";
 import type { ExtensionContext, ReadonlyFooterDataProvider } from "@earendil-works/pi-coding-agent";
 import * as tui from "@earendil-works/pi-tui";
 import { type FooterRole, footerTokens, hueOffsets, rotateFooterColor } from "./footer-colors.ts";
-import { colorNativeFooter, decorateFooterRender, firstForeground } from "./footer-render.ts";
+import { colorNativeFooter, decorateFooterRender, firstForeground, relocateUsageStatus } from "./footer-render.ts";
 
 type NativeFooter = {
 	footerData?: ReadonlyFooterDataProvider;
@@ -56,5 +56,13 @@ export function installFooter(ctx: ExtensionContext): () => void {
 			routed: routed?.model?.id ? { model: routed.model.id, thinking: routed.thinkingLevel } : undefined,
 			contextPercent: ctx.getContextUsage()?.percent ?? undefined,
 		}, foreground);
-	}, () => displayDirectory(ctx.sessionManager.getCwd()));
+	}, () => displayDirectory(ctx.sessionManager.getCwd()), (lines, footer, width) => {
+		const model = footer.session?.state?.model ?? ctx.model;
+		return relocateUsageStatus(lines, {
+			width,
+			provider: model?.provider,
+			statuses: footer.footerData?.getExtensionStatuses(),
+			ellipsis: ctx.ui.theme.fg("dim", "..."),
+		});
+	});
 }

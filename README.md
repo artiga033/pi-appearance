@@ -20,6 +20,8 @@ Inline code in sent user messages, assistant replies (including visible thinking
 
 Pi renders the footer first. The first line abbreviates parent directory names to their first character, keeping the last directory in full (for example, `~/dev/projects/sample` becomes `~/d/p/sample`). Paths already truncated by Pi are left alone. The extension adds foreground colors to recognized fields and checks that the text, spacing, and original terminal controls remain intact. Unknown fields and extension status lines are preserved.
 
+When `pi-usage` sets its selected-provider status (for example `xiaomi:¥5.39`) and the footer shows the same provider in parentheses (for example `(xiaomi) mimo-v2.6-pro`), the value is moved into the provider label (`(xiaomi:¥5.39) mimo-v2.6-pro`) and `pi-usage` is removed from the third status line. Other extensions' status entries continue to render on the third line; the move is skipped when the footer layout does not leave enough room.
+
 | Field | Color |
 | --- | --- |
 | Path, branch, session | Active `muted` rotated by 0°, one golden angle (~137.5°), and two golden angles (~275.0°), respectively. |
