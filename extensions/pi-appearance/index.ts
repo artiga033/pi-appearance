@@ -3,12 +3,15 @@ import * as tui from "@earendil-works/pi-tui";
 import { installFooter } from "./footer.ts";
 import { type InlineAppearance, installAssistantInline, installCustomInline, installSummaryInline, installUserInline } from "./inline-markdown.ts";
 import { createInlineCodeStyle, deriveMarkdownColors } from "./markdown-colors.ts";
+import { installRequestStats } from "./request-stats.ts";
 
 const resetForeground = "\x1b[39m";
 
 const supportsColorMath = [tui.colorToOklch, tui.colorToRgb, tui.oklchColor, tui.rgbColor].every((fn) => typeof fn === "function");
 
 export default function (pi: agent.ExtensionAPI): void {
+	installRequestStats(pi);
+
 	type Surface = "assistant" | "user" | "custom";
 	const cache = new WeakMap<agent.Theme["colors"], Partial<Record<Surface, InlineAppearance>>>();
 	function inlineAppearance(theme: agent.Theme, surface: Surface): InlineAppearance | undefined {

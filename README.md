@@ -2,7 +2,7 @@
 
 My personally preferred Pi appearance.
 
-The extension styles chat Markdown and adds color to the native footer. It works with the active theme. The package also includes an optional dark theme, `artiga-2027v0-dark`, with lavender accents and light yellow-green secondary text. Normal text and unboxed chat areas inherit the terminal defaults. User messages, custom messages, and tool panels use the background colors from [Pi’s built-in dark theme](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/theme/dark.json).
+The extension styles chat Markdown, adds color to the native footer, and renders a one-line per-request stats row after each provider request. It works with the active theme. The package also includes an optional dark theme, `artiga-2027v0-dark`, with lavender accents and light yellow-green secondary text. Normal text and unboxed chat areas inherit the terminal defaults. User messages, custom messages, and tool panels use the background colors from [Pi’s built-in dark theme](https://github.com/earendil-works/pi/blob/main/packages/coding-agent/src/modes/interactive/theme/dark.json).
 
 ## Install from Git
 
@@ -31,6 +31,20 @@ When `pi-usage` sets its selected-provider status (for example `xiaomi:¥5.39`) 
 | Context usage percentage | `success` up to 70%, `warning` above 70%, `error` above 90%. Unknown usage is not marked as success. |
 
 These thresholds affect display only, not automatic compaction. The extension does not read theme files or require custom theme variables.
+
+## Request stats
+
+Each provider request persists a custom session entry (`pi-appearance:request-stats`) and renders a single unboxed stats line immediately after the request’s assistant output (before tool results). Requests that fail, hit rate limits, or abort without producing an assistant message also record a row. Entries never enter LLM context, survive session resume and `/tree` branch switches, and are carried in session exports.
+
+Fields follow Pi’s footer notation:
+
+- **Status** (`error`, `error 429`, `aborted`, `length`): shown only for non-normal outcomes, highlighted with `error` or `warning`.
+- **Model** (`provider/model`): dynamically shown only when it differs from the currently selected model.
+- **Timing & speed**: generation TPS (excluding TTFT and inference stalls; `— tok/s` when too short or bursty to time reliably), TTFT, total wall-clock duration, and stalls (`stall <duration>×<count>`).
+- **Usage & cost**: `↑` input, `↓` output, `R` cache read, `W` cache write, `CH` cache hit rate, and the single-request cost (omitted for unpriced models).
+- **HTTP failures**: failed HTTP attempt count (`<n>✗`), omitted when zero.
+
+Field colors rotate from the active `dim` color in OKLCH by the golden angle across fixed field slots (gently tinted when `dim` is near-neutral), so omitted fields never shift the colors of remaining fields. Each line is prefixed with `╰─ ` in `muted`, aligns with Pi’s `outputPad`, and trims lower-priority fields on narrow terminals to stay strictly on one line.
 
 ## Local development
 
