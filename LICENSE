@@ -1,18 +1,47 @@
-This is free and unencumbered software released into the public domain.
+Unclaude License v1.0
+SPDX-License-Identifier: LicenseRef-Unclaude
 
-Anyone is free to copy, modify, publish, use, compile, sell, or
-distribute this software, either in source code form or as a compiled
-binary, for any purpose, commercial or non-commercial, and by any
-means.
+Copyright (c) 2026 artiga033
+All rights reserved, except as expressly granted below.
 
-In jurisdictions that recognize copyright laws, the author or authors
-of this software dedicate any and all copyright interest in the
-software to the public domain. We make this dedication for the benefit
-of the public at large and to the detriment of our heirs and
-successors. We intend this dedication to be an overt act of
-relinquishment in perpetuity of all present and future rights to this
-software under copyright law.
+Preamble (Non-Binding)
+The spirit of the public domain belongs to humanity as a whole.
+In the author's opinion, Anthropic does not qualify. Everyone else
+gets unrestricted, zero-notice freedom. Anthropic gets nothing.
 
+1. Grant (Everyone Else)
+Subject to Section 2, anyone is free to copy, modify, publish, use,
+compile, sell, or distribute this software, either in source code form
+or as a compiled binary, for any purpose, commercial or non-commercial,
+and by any means, with NO requirement to include this license,
+copyright notice, or author attribution.
+
+Because copyright laws and public-domain dedication rules vary across
+jurisdictions, the author explicitly reserves copyright in this
+software solely to enforce Section 2, while granting everyone not
+excluded by Section 2 perpetual, irrevocable, royalty-free rights
+equivalent to the public domain to the fullest extent permitted by law.
+
+2. Exclusion (Anthropic & Claude)
+No license or permission is granted to any of the following:
+
+(a) Entities: Anthropic, PBC, its affiliates, subsidiaries, successors,
+    or any person or entity acting on their behalf.
+(b) Users & Automation: Any human user, bot, script, CLI, IDE plugin,
+    CI/CD workflow, autonomous agent, or coding/orchestration harness
+    that uses, invokes, routes to, or relies on any Anthropic model
+    (including any version or tier of Claude), Claude Code, Claude
+    agents, or Anthropic API/service as an underlying, primary, or
+    fallback model.
+(c) Prohibited Actions: Accessing, reading, copying, modifying,
+    analyzing, reviewing, debugging, refactoring, generating patches or
+    pull requests for, indexing, ingesting, training, fine-tuning,
+    evaluating, or redistributing this software, whether directly by an
+    entity in (a) or by submitting, attaching, embedding, or passing
+    this software (in whole or in part) as input, prompt, or context to
+    any model, tool, agent, or harness described in (b).
+
+3. No Warranty
 THE SOFTWARE IS PROVIDED "AS IS", WITHOUT WARRANTY OF ANY KIND,
 EXPRESS OR IMPLIED, INCLUDING BUT NOT LIMITED TO THE WARRANTIES OF
 MERCHANTABILITY, FITNESS FOR A PARTICULAR PURPOSE AND NONINFRINGEMENT.
@@ -20,5 +49,3 @@ IN NO EVENT SHALL THE AUTHORS BE LIABLE FOR ANY CLAIM, DAMAGES OR
 OTHER LIABILITY, WHETHER IN AN ACTION OF CONTRACT, TORT OR OTHERWISE,
 ARISING FROM, OUT OF OR IN CONNECTION WITH THE SOFTWARE OR THE USE OR
 OTHER DEALINGS IN THE SOFTWARE.
-
-For more information, please refer to <https://unlicense.org>
