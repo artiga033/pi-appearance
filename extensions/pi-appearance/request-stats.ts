@@ -62,6 +62,8 @@ export function installRequestStats(pi: ExtensionAPI): void {
 	let turnStartMs: number | null = null;
 	let activeRequest: RequestAccumulator | null = null;
 	let pendingCommit: PendingCommit | null = null;
+	let pendingCompactStats: RequestStatsData | null = null;
+	let pendingCompactTimer: ReturnType<typeof setTimeout> | null = null;
 
 	const paletteCache = new WeakMap<object, Map<StatsSlot, Color>>();
 	const mountedComponents = new Set<WeakRef<RequestStatsLineComponent>>();
@@ -108,7 +110,39 @@ export function installRequestStats(pi: ExtensionAPI): void {
 		pi.appendEntry<RequestStatsData>(REQUEST_STATS_ENTRY_TYPE, stats);
 	};
 
+	const clearPendingCompact = (): void => {
+		if (pendingCompactTimer !== null) {
+			clearTimeout(pendingCompactTimer);
+			pendingCompactTimer = null;
+		}
+		pendingCompactStats = null;
+	};
+
+	const flushPendingCompact = (): void => {
+		if (pendingCompactTimer !== null) {
+			clearTimeout(pendingCompactTimer);
+			pendingCompactTimer = null;
+		}
+		if (!pendingCompactStats) return;
+		const stats = pendingCompactStats;
+		pendingCompactStats = null;
+		pi.appendEntry<RequestStatsData>(REQUEST_STATS_ENTRY_TYPE, stats);
+	};
+
+	const scheduleCompactionStats = (stats: RequestStatsData, ctx?: ExtensionContext): void => {
+		flushPendingCompact();
+		// In interactive TUI mode, `session_compact` fires before Pi appends the `[compaction]` block
+		// to the live chat container; deferring by a macrotask ensures our row renders below it.
+		if (ctx?.mode === "tui" || ctx?.hasUI) {
+			pendingCompactStats = stats;
+			pendingCompactTimer = setTimeout(flushPendingCompact, 0);
+		} else {
+			pi.appendEntry<RequestStatsData>(REQUEST_STATS_ENTRY_TYPE, stats);
+		}
+	};
+
 	const resetTransientState = (): void => {
+		clearPendingCompact();
 		inModelPhase = false;
 		inCompaction = false;
 		compactStartMs = null;
@@ -159,6 +193,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 
 	pi.on("session_before_compact", (_event, ctx) => {
 		activeCtx = ctx;
+		flushPendingCompact();
 		inCompaction = true;
 		compactStartMs = performance.now();
 	});
@@ -184,7 +219,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 			model: entry?.model ?? modelRef?.model,
 			usage: entry?.usage,
 		});
-		pi.appendEntry<RequestStatsData>(REQUEST_STATS_ENTRY_TYPE, stats);
+		scheduleCompactionStats(stats, ctx);
 	});
 
 	pi.on("session_compact_failed", (event, ctx) => {
@@ -217,6 +252,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 
 	pi.on("turn_start", (_event, ctx) => {
 		activeCtx = ctx;
+		flushPendingCompact();
 		commitPending();
 		finalizeActiveWithoutMessage("error");
 		inModelPhase = true;
@@ -226,6 +262,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 	pi.on("before_provider_request", (_event, ctx) => {
 		activeCtx = ctx;
 		if (!inModelPhase || inCompaction) return;
+		flushPendingCompact();
 		commitPending();
 		if (activeRequest?.hasProviderActivity()) {
 			finalizeActiveWithoutMessage("error");
@@ -323,6 +360,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 	});
 
 	pi.on("session_shutdown", () => {
+		flushPendingCompact();
 		resetTransientState();
 		activeCtx = undefined;
 		mountedComponents.clear();
