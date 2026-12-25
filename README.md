@@ -34,7 +34,7 @@ These thresholds affect display only, not automatic compaction. The extension do
 
 ## Request stats
 
-Each provider request persists a custom session entry (`pi-appearance:request-stats`) and renders a single unboxed stats line immediately after the request’s assistant output (before tool results). Requests that fail, hit rate limits, or abort without producing an assistant message also record a row. Entries never enter LLM context, survive session resume and `/tree` branch switches, and are carried in session exports.
+Each provider request persists a custom session entry (`pi-appearance:request-stats`) and renders a single unboxed stats line immediately after the request’s assistant output (before tool results). Requests that fail, hit rate limits, or abort without producing an assistant message also record a row. Compaction runs also append a row directly after the compaction block, labeled `compact` (built-in) or `compact (ext)` (extension-provided), showing wall-clock duration, token/cache usage, and cost while omitting streaming-only metrics (`tok/s`, `TTFT`, `stall`). Entries never enter LLM context, survive session resume and `/tree` branch switches, and are carried in session exports.
 
 Fields follow Pi’s footer notation:
 

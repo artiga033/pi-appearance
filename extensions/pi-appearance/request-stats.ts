@@ -2,6 +2,8 @@ import type { ExtensionAPI, ExtensionContext, Theme } from "@earendil-works/pi-c
 import type { Color } from "@earendil-works/pi-tui";
 import {
 	type AssistantMessageLike,
+	type AssistantUsageLike,
+	buildCompactionStatsData,
 	formatModelKey,
 	isRequestStatsData,
 	REQUEST_STATS_ENTRY_TYPE,
@@ -56,6 +58,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 	let selectedModelKey: string | undefined;
 	let inModelPhase = false;
 	let inCompaction = false;
+	let compactStartMs: number | null = null;
 	let turnStartMs: number | null = null;
 	let activeRequest: RequestAccumulator | null = null;
 	let pendingCommit: PendingCommit | null = null;
@@ -108,6 +111,7 @@ export function installRequestStats(pi: ExtensionAPI): void {
 	const resetTransientState = (): void => {
 		inModelPhase = false;
 		inCompaction = false;
+		compactStartMs = null;
 		turnStartMs = null;
 		activeRequest = null;
 		pendingCommit = null;
@@ -153,21 +157,61 @@ export function installRequestStats(pi: ExtensionAPI): void {
 		updateSelectedModel(event.model?.provider, event.model?.id);
 	});
 
-	pi.on("session_before_compact", () => {
+	pi.on("session_before_compact", (_event, ctx) => {
+		activeCtx = ctx;
 		inCompaction = true;
+		compactStartMs = performance.now();
 	});
 
-	pi.on("session_compact", () => {
+	pi.on("session_compact", (event, ctx) => {
+		activeCtx = ctx;
+		const startMs = compactStartMs;
 		inCompaction = false;
+		compactStartMs = null;
+
+		const entry = event.compactionEntry as {
+			fromHook?: boolean;
+			usage?: AssistantUsageLike;
+			provider?: string;
+			model?: string;
+		} | undefined;
+		const modelRef = modelRefFromContext(ctx);
+		const stats = buildCompactionStatsData({
+			durationMs: startMs !== null ? performance.now() - startMs : 0,
+			fromExtension: Boolean(event.fromExtension ?? entry?.fromHook),
+			outcome: "completed",
+			provider: entry?.provider ?? modelRef?.provider,
+			model: entry?.model ?? modelRef?.model,
+			usage: entry?.usage,
+		});
+		pi.appendEntry<RequestStatsData>(REQUEST_STATS_ENTRY_TYPE, stats);
 	});
 
-	pi.on("session_compact_failed", () => {
+	pi.on("session_compact_failed", (event, ctx) => {
+		activeCtx = ctx;
+		const startMs = compactStartMs;
 		inCompaction = false;
+		compactStartMs = null;
+
+		// Ignore pre-flight rejections (e.g. "Nothing to compact") where session_before_compact never ran.
+		if (startMs === null) return;
+
+		const modelRef = modelRefFromContext(ctx);
+		const stats = buildCompactionStatsData({
+			durationMs: performance.now() - startMs,
+			fromExtension: Boolean(event.fromExtension),
+			outcome: event.aborted ? "aborted" : "error",
+			provider: modelRef?.provider,
+			model: modelRef?.model,
+			errorMessage: event.errorMessage,
+		});
+		pi.appendEntry<RequestStatsData>(REQUEST_STATS_ENTRY_TYPE, stats);
 	});
 
 	pi.on("agent_start", (_event, ctx) => {
 		activeCtx = ctx;
 		inCompaction = false;
+		compactStartMs = null;
 		updateSelectedModel(ctx.model?.provider, ctx.model?.id);
 	});
 

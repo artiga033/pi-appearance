@@ -1,5 +1,7 @@
 export const REQUEST_STATS_ENTRY_TYPE = "pi-appearance:request-stats";
 
+export type RequestStatsKind = "request" | "compact";
+
 export type RequestOutcome = "completed" | "length" | "aborted" | "error";
 
 export interface RequestTokens {
@@ -11,6 +13,8 @@ export interface RequestTokens {
 
 export interface RequestStatsData {
 	v: 1;
+	kind?: RequestStatsKind;
+	fromExtension?: boolean;
 	provider?: string;
 	model?: string;
 	outcome: RequestOutcome;
@@ -299,10 +303,60 @@ export class RequestAccumulator {
 	}
 }
 
+export interface CompactionStatsInput {
+	durationMs: number;
+	fromExtension: boolean;
+	outcome: RequestOutcome;
+	provider?: string;
+	model?: string;
+	usage?: AssistantUsageLike;
+	errorMessage?: string;
+	timestamp?: number;
+}
+
+export function buildCompactionStatsData(input: CompactionStatsInput): RequestStatsData {
+	const tokens: RequestTokens = {
+		input: nonNegativeNumber(input.usage?.input),
+		output: nonNegativeNumber(input.usage?.output),
+		cacheRead: nonNegativeNumber(input.usage?.cacheRead),
+		cacheWrite: nonNegativeNumber(input.usage?.cacheWrite),
+	};
+	const rawCost = input.usage?.cost?.total;
+	const cost = typeof rawCost === "number" && Number.isFinite(rawCost) && rawCost > 0 ? rawCost : null;
+	const cleanedError = input.errorMessage?.replace(/^\s*compaction failed:\s*/i, "");
+	const httpStatus = input.outcome === "error" ? extractErrorHttpStatus(cleanedError) : undefined;
+
+	return {
+		v: 1,
+		kind: "compact",
+		fromExtension: input.fromExtension,
+		...(input.provider ? { provider: input.provider } : {}),
+		...(input.model ? { model: input.model } : {}),
+		outcome: input.outcome,
+		...(httpStatus !== undefined ? { httpStatus } : {}),
+		httpAttempts: 0,
+		httpFailures: 0,
+		durationMs: Math.max(0, Math.round(input.durationMs)),
+		ttftMs: null,
+		tps: null,
+		stallMs: 0,
+		stallCount: 0,
+		tokens,
+		cost,
+		timestamp: input.timestamp ?? Date.now(),
+	};
+}
+
 export function isRequestStatsData(value: unknown): value is RequestStatsData {
 	if (!value || typeof value !== "object") return false;
 	const data = value as Record<string, unknown>;
 	if (data.v !== 1) return false;
+	if (data.kind !== undefined && data.kind !== "request" && data.kind !== "compact") {
+		return false;
+	}
+	if (data.fromExtension !== undefined && typeof data.fromExtension !== "boolean") {
+		return false;
+	}
 	if (data.outcome !== "completed" && data.outcome !== "length" && data.outcome !== "aborted" && data.outcome !== "error") {
 		return false;
 	}

@@ -14,11 +14,13 @@ export type StatsSlot =
 	| "cacheWrite"
 	| "cacheHit"
 	| "cost"
-	| "failures";
+	| "failures"
+	| "kind";
 
 export type StatsFieldRole = "status" | StatsSlot;
 
 // Fixed global slot sequence: omitted fields keep their hue slots so each metric keeps one color across all rows.
+// Append new slots at the end to preserve existing hues.
 export const STATS_COLOR_SLOTS: readonly StatsSlot[] = [
 	"model",
 	"tps",
@@ -32,6 +34,7 @@ export const STATS_COLOR_SLOTS: readonly StatsSlot[] = [
 	"cacheHit",
 	"cost",
 	"failures",
+	"kind",
 ] as const;
 
 const GOLDEN_ANGLE = 180 * (3 - Math.sqrt(5));
@@ -151,6 +154,16 @@ export function buildStatsSegments(data: RequestStatsData, selectedModelKey?: st
 		segments.push({ role: "status", text: "length", group: "meta", priority: 125 });
 	}
 
+	const isCompact = data.kind === "compact";
+	if (isCompact) {
+		segments.push({
+			role: "kind",
+			text: data.fromExtension ? "compact (ext)" : "compact",
+			group: "meta",
+			priority: 125,
+		});
+	}
+
 	const requestModelKey = formatModelKey(data.provider, data.model);
 	if (requestModelKey && requestModelKey !== selectedModelKey) {
 		segments.push({ role: "model", text: requestModelKey, group: "meta", priority: 90 });
@@ -159,7 +172,7 @@ export function buildStatsSegments(data: RequestStatsData, selectedModelKey?: st
 	const hasOutput = data.tokens.output > 0;
 	if (data.tps !== null) {
 		segments.push({ role: "tps", text: `${data.tps.toFixed(1)} tok/s`, group: "meta", priority: 120 });
-	} else if (hasOutput || data.outcome === "completed" || data.outcome === "length") {
+	} else if (!isCompact && (hasOutput || data.outcome === "completed" || data.outcome === "length")) {
 		segments.push({ role: "tps", text: "— tok/s", group: "meta", priority: 120 });
 	}
 
